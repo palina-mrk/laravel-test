@@ -1,58 +1,113 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Каталог товаров — тестовое задание (Junior Full-Stack)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Веб-приложение: **публичный каталог** и **админ-панель** для управления товарами. Реализовано по ТЗ: REST API на **Laravel**, интерфейс на **Vue 3 (Composition API)** и **Inertia.js**, БД **PostgreSQL**.
 
-## About Laravel
+## Стек
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Слой        | Технологии |
+|------------|------------|
+| Backend    | Laravel 13+, REST API, Eloquent, Form Requests, API Resources, HTTP-статусы |
+| Auth API   | Laravel Sanctum (Bearer-токен для операций изменения данных) |
+| Frontend   | Vue 3, Inertia.js, Tailwind CSS, axios |
+| БД         | PostgreSQL |
+| Дополнительно | Docker Compose, soft delete у товаров, seeders, базовый PHPUnit-тест |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Функциональность
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Публичная часть (без авторизации)
 
-## Learning Laravel
+- **`/`** — список товаров с пагинацией (10–15 на страницу), краткое описание, категория, цена.
+- **`/product/{id}`** — карточка товара; при отсутствии товара — сообщение об ошибке.
+- Фильтр по категории (выпадающий список, запрос к API).
+- Поиск по названию/описанию с **debounce**.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Административная часть (токен в `localStorage`)
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **`/login`** — вход; после успеха токен сохраняется в браузере.
+- В шапке: переход к управлению товарами и **выход** (очистка токена и `POST /api/logout`).
+- **`/admin/products`** — таблица с кнопками «Изменить» / «Удалить», кнопка «Добавить товар»; перед удалением — **модальное подтверждение**.
+- **`/admin/products/create`**, **`/admin/products/{id}/edit`** — поля: название, категория (из API), описание, цена; клиентская валидация; сохранение через API; после успеха — редирект на список.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Backend: API
 
-## Agentic Development
+Префикс маршрутов: **`/api`**.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+| Метод | Путь | Доступ | Описание |
+|--------|------|--------|----------|
+| POST | `/login` | публично | Выдача токена (`email`, `password`) |
+| POST | `/logout` | Sanctum | Отзыв текущего токена |
+| GET | `/categories` | публично | Все категории (без пагинации, для select) |
+| GET | `/products` | публично | Список с пагинацией и связью `category`; query: `page`, `per_page` (10–15), `category_id`, `search` |
+| GET | `/products/{id}` | публично | Один товар с категорией |
+| POST | `/products` | Sanctum | Создание |
+| PUT/PATCH | `/products/{id}` | Sanctum | Обновление |
+| DELETE | `/products/{id}` | Sanctum | Удаление (soft delete) |
+
+Валидация товара: `name` — обязательно, строка; `price` — число &gt; 0; `category_id` — существующая категория.
+
+Чтение каталога — без токена; создание, изменение, удаление — только с заголовком `Authorization: Bearer <token>`.
+
+## Запуск через Docker (рекомендуется)
+
+Требования: Docker и Docker Compose.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cp .env.example .env
+docker compose up --build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- Приложение: **http://localhost:8000**
+- Vite (HMR): **http://localhost:5173**
 
-## Contributing
+Первый запуск миграций выполняется в контейнере `app`. Заполнение демо-данными и админом:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+docker compose exec app php artisan db:seed
+```
 
-## Code of Conduct
+**Тестовый администратор (после сида):**
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- Email: `admin@example.com`
+- Пароль: `password`
 
-## Security Vulnerabilities
+## Локальный запуск (без Docker)
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Нужны PHP 8.3+ (расширения **dom**, **xml**, **mbstring**, **pdo_pgsql** и др.), Composer, Node.js, PostgreSQL.
 
-## License
+```bash
+cp .env.example .env
+# Укажите доступ к PostgreSQL в .env (DB_*)
+composer install
+php artisan key:generate
+php artisan migrate
+php artisan db:seed
+npm install
+npm run build   # или npm run dev для разработки
+php artisan serve
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Тесты (SQLite in-memory по умолчанию в `phpunit.xml`):
+
+```bash
+php artisan test
+```
+
+## Структура проекта (ключевое)
+
+- `routes/api.php` — REST и авторизация.
+- `routes/web.php` — маршруты Inertia (публичные и админ-страницы).
+- `app/Http/Controllers/Api/` — API-контроллеры.
+- `app/Http/Requests/` — валидация форм.
+- `app/Http/Resources/` — формат JSON-ответов.
+- `resources/js/Pages/` — страницы Vue.
+- `resources/js/composables/useAuth.js`, `useProductApi.js` — работа с токеном и API.
+
+## Критерии ТЗ (кратко)
+
+- Eloquent: связи, eager loading `with('category')`.
+- Разделение: контроллеры, модели, Form Requests, Resources.
+- Vue: Composition API (`ref`, `reactive`, `computed`, `watch`), состояние токена и загрузки/ошибок, обработка ошибок API.
+
+## Лицензия
+
+Исходный каркас приложения — [MIT License](https://opensource.org/licenses/MIT) (Laravel). Код задания распространяется на условиях репозитория автора.
